@@ -553,6 +553,43 @@ export const getAllConsultations = async (req, res, next) => {
   }
 };
 
+export const getSlots = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+
+    // Fetch user profile role to determine query scoping
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .single();
+
+    if (profileError || !profile) {
+      return res.status(404).json({ success: false, message: 'User profile not found' });
+    }
+
+    let query = supabaseAdmin
+      .from('consultation_slots')
+      .select('*, consultant:profiles!consultant_id(first_name, last_name)');
+
+    // Restrict clinical specialists to only see their own slots
+    if (profile.role !== 'admin' && profile.role !== 'super_admin') {
+      query = query.eq('consultant_id', userId);
+    }
+
+    const { data, error } = await query.order('start_time', { ascending: false });
+
+    if (error) return next(error);
+
+    res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const createSlot = async (req, res, next) => {
   try {
     const { consultant_id, start_time, end_time } = req.body;

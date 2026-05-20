@@ -25,6 +25,7 @@ router.put('/reports/:id', consultantMiddleware, adminController.updateReportAna
 
 // Consultation & Booking Slots
 router.get('/consultations', consultantMiddleware, adminController.getAllConsultations);
+router.get('/consultations/slots', consultantMiddleware, adminController.getSlots);
 router.put('/consultations/:id', consultantMiddleware, adminController.updateConsultation);
 router.post('/consultations/slots', consultantMiddleware, adminController.createSlot);
 router.delete('/consultations/slots/:id', consultantMiddleware, adminController.deleteSlot);

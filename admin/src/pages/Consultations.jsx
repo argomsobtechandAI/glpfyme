@@ -29,6 +29,8 @@ const Consultations = () => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [loadingSubmit, setLoadingSubmit] = useState(false);
   const [form] = Form.useForm();
+  const [slots, setSlots] = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
 
   // --- Telehealth States ---
   const [activeCall, setActiveCall] = useState(null);
@@ -64,6 +66,7 @@ const Consultations = () => {
 
   useEffect(() => {
     fetchConsultations();
+    fetchSlots();
     return () => {
       if (timerRef.current) {
         clearInterval(timerRef.current);
@@ -83,6 +86,28 @@ const Consultations = () => {
     }
   };
 
+  const fetchSlots = async () => {
+    setLoadingSlots(true);
+    try {
+      const response = await api.get('/admin/consultations/slots');
+      setSlots(response.data.data || []);
+    } catch (error) {
+      message.error('Failed to load availability slots');
+    } finally {
+      setLoadingSlots(false);
+    }
+  };
+
+  const handleDeleteSlot = async (slotId) => {
+    try {
+      await api.delete(`/admin/consultations/slots/${slotId}`);
+      message.success('Availability slot deleted successfully');
+      fetchSlots();
+    } catch (error) {
+      message.error('Failed to delete slot');
+    }
+  };
+
   const handleCreateSlot = async (values) => {
     try {
       setLoadingSubmit(true);
@@ -94,6 +119,7 @@ const Consultations = () => {
       setIsModalVisible(false);
       form.resetFields();
       fetchConsultations();
+      fetchSlots();
     } catch (error) {
       message.error('Failed to create slot');
     } finally {
@@ -393,6 +419,62 @@ const Consultations = () => {
           disabled={record.status === 'COMPLETED'}
         >
           {record.status === 'COMPLETED' ? 'Completed' : 'Join'}
+        </Button>
+      ),
+    },
+  ];
+
+  const slotColumns = [
+    {
+      title: 'CONSULTANT',
+      key: 'consultant',
+      render: (text, record) => (
+        <span style={{ fontWeight: 600 }}>
+          {record.consultant?.first_name || 'Dr. Chadha'} {record.consultant?.last_name || ''}
+        </span>
+      ),
+    },
+    {
+      title: 'TIME RANGE',
+      key: 'time_range',
+      render: (text, record) => (
+        <Space size="small" style={{ color: 'var(--text-main)', fontSize: 12 }}>
+          <ClockCircleOutlined style={{ fontSize: 10, color: 'var(--primary)' }} />
+          <span>
+            {dayjs(record.start_time).format('MMM D, h:mm A')} - {dayjs(record.end_time).format('h:mm A')}
+          </span>
+        </Space>
+      ),
+    },
+    {
+      title: 'STATUS',
+      dataIndex: 'is_booked',
+      key: 'is_booked',
+      render: (isBooked) => (
+        <Tag style={{ 
+          background: isBooked ? '#dcfce7' : '#fef9c3', 
+          color: isBooked ? '#166534' : '#854d0e', 
+          border: 'none', 
+          fontWeight: 700, 
+          fontSize: 10 
+        }}>
+          {isBooked ? 'BOOKED' : 'AVAILABLE'}
+        </Tag>
+      ),
+    },
+    {
+      title: 'ACTION',
+      key: 'action',
+      align: 'right',
+      render: (text, record) => (
+        <Button 
+          type="link" 
+          danger 
+          size="small" 
+          disabled={record.is_booked}
+          onClick={() => handleDeleteSlot(record.id)}
+        >
+          Delete
         </Button>
       ),
     },
@@ -964,7 +1046,16 @@ const Consultations = () => {
                 {
                   key: '2',
                   label: 'Availability Slots',
-                  children: <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)' }}>No availability slots defined</div>
+                  children: (
+                    <Table 
+                      columns={slotColumns} 
+                      dataSource={slots} 
+                      rowKey="id" 
+                      loading={loadingSlots}
+                      pagination={{ pageSize: 10, size: 'small' }}
+                      size="small"
+                    />
+                  )
                 }
               ]}
             />
